@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>影視轉場互動學習圖鑑</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* 自定義滾動條以配合暗黑專業風格 */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+
+        /* 動畫模擬區域的通用設定 */
+        .demo-screen {
+            position: relative;
+            overflow: hidden;
+            background-color: #000;
+        }
+        .demo-screen-content { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+        /* 1. 畫面匹配轉場 (Match Cut) */
+        .scene-match-1 { background: #1e3a8a; z-index: 2; }
+        .scene-match-2 { background: #7f1d1d; z-index: 1; opacity: 0; }
+        .bone { width: 20px; height: 100px; background: #e5e7eb; border-radius: 10px; animation: spin 2s linear infinite; }
+        .satellite { width: 120px; height: 40px; background: #9ca3af; border-radius: 5px; animation: spin 4s linear infinite; position: relative; }
+        .satellite::before { content: ''; position: absolute; top: -20px; left: 40px; width: 40px; height: 80px; border: 2px solid #fff; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        
+        /* 2. J-Cut / L-Cut 時間軸 */
+        .timeline-cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: red; z-index: 10; left: 0; }
+        .track-item { transition: background-color 0.2s; }
+        .track-item.active { filter: brightness(1.5); box-shadow: 0 0 10px rgba(255,255,255,0.5); z-index: 5; }
+
+        /* 3. 隱藏式剪接 (Invisible Cut) */
+        .scene-inv-1 { background: url('https://images.unsplash.com/photo-1505506874110-6a7a60998810?auto=format&fit=crop&q=80&w=800') center/cover; }
+        .scene-inv-2 { background: url('https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&q=80&w=800') center/cover; opacity: 0; }
+        .blocker { position: absolute; top: 0; bottom: 0; width: 150%; background: #000; left: -150%; transform: skewX(-15deg); z-index: 5; }
+
+        /* 4. 甩鏡 (Whip Pan) */
+        .whip-container { display: flex; width: 200%; height: 100%; transition: transform 0s; }
+        .whip-scene-1 { width: 50%; height: 100%; background: linear-gradient(45deg, #fbbf24, #d97706); }
+        .whip-scene-2 { width: 50%; height: 100%; background: linear-gradient(45deg, #8b5cf6, #4c1d95); }
+        .whip-blur { filter: blur(20px) !important; }
+
+        /* 5. 疊化 (Dissolve) */
+        .scene-dissolve-1 { background: url('https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&q=80&w=800') center/cover; transition: opacity 2s ease-in-out; }
+        .scene-dissolve-2 { background: url('https://images.unsplash.com/photo-1509347528160-9a9e33742cdb?auto=format&fit=crop&q=80&w=800') center/cover; opacity: 0; transition: opacity 2s ease-in-out; }
+
+        /* 6. 劃接 (Wipe) */
+        .scene-wipe-1 { background: #064e3b; color: white; }
+        .scene-wipe-2 { background: #991b1b; color: white; clip-path: inset(0 100% 0 0); transition: clip-path 1s linear; z-index: 2;}
+
+        /* 7. 強烈切換 (Smash Cut) */
+        .scene-smash-1 { background: #111827; color: #6b7280; transition: none; z-index: 2; }
+        .scene-smash-2 { background: #ef4444; color: white; opacity: 0; z-index: 1; }
+        .shake-anim { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-8px, 0, 0); }
+            40%, 60% { transform: translate3d(8px, 0, 0); }
+        }
+
+        /* 8. 淡入淡出 (Fade In/Out) */
+        .scene-fade-1 { background: url('https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&q=80&w=800') center/cover; }
+        .scene-fade-2 { background: url('https://images.unsplash.com/photo-1444464666168-49b626f8620b?auto=format&fit=crop&q=80&w=800') center/cover; opacity: 0; }
+
+        /* 9. 圈入/圈出 (Iris) */
+        .scene-iris-1 { background: #b45309; transition: clip-path 1.5s ease-in-out; clip-path: circle(100% at center); }
+
+        /* 劇本字體 */
+        .font-courier { font-family: 'Courier New', Courier, monospace; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 h-screen flex flex-col overflow-hidden selection:bg-indigo-500 selection:text-white">
+
+    <header class="bg-gray-800 border-b border-gray-700 p-4 flex justify-between items-center z-20 shrink-0 shadow-md">
+        <div class="flex items-center gap-3">
+            <i class="fas fa-film text-indigo-400 text-2xl"></i>
+            <h1 class="text-xl font-bold tracking-wider">影視剪輯魔法：互動實戰圖鑑 <span class="text-xs bg-green-600 text-white px-2 py-1 rounded ml-2">修復完美版</span></h1>
+        </div>
+        <div class="text-sm text-gray-400 hidden sm:block">專業影視工作者的私房筆記</div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        
+        <aside class="w-64 bg-gray-800 border-r border-gray-700 flex flex-col shrink-0 overflow-y-auto">
+            <div class="p-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">轉場手法列表</div>
+            <nav id="nav-menu" class="flex-1 flex flex-col gap-1 px-2 pb-4">
+                <!-- 選單項目將由 JS 動態生成 -->
+            </nav>
+        </aside>
+
+        <main class="flex-1 flex flex-col overflow-hidden bg-gray-900 relative">
+            <div id="content-area" class="flex-1 overflow-y-auto p-4 sm:p-8 max-w-5xl mx-auto w-full">
+                <!-- 初始畫面 -->
+                <div class="flex h-full items-center justify-center text-gray-500 flex-col gap-4">
+                    <i class="fas fa-hand-pointer text-4xl animate-bounce"></i>
+                    <p>請從左側選單選擇一種轉場開始體驗</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 劇本格式 Modal -->
+    <div id="script-modal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center backdrop-blur-sm p-4">
+        <div class="bg-gray-100 text-gray-900 w-full max-w-3xl h-[80vh] rounded-lg shadow-2xl flex flex-col overflow-hidden">
+            <div class="bg-gray-200 p-4 border-b border-gray-300 flex justify-between items-center">
+                <h2 class="font-bold text-lg"><i class="fas fa-file-alt mr-2 text-gray-600"></i>標準劇本格式對照</h2>
+                <button onclick="closeModal()" class="text-gray-500 hover:text-red-500 transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-4 sm:p-8 overflow-y-auto bg-white flex-1 font-courier text-xs sm:text-sm leading-relaxed shadow-inner" id="modal-content">
+                <!-- 劇本內容 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 轉場資料庫 ---
+        const transitionsData = [
+            {
+                id: 'match-cut', icon: 'fa-compress-arrows-alt', title: '畫面匹配轉場 (Match Cut)',
+                desc: '利用前後兩個鏡頭在構圖、形狀、色彩或動作上的相似性，直接切換，讓觀眾產生視覺與概念上的強烈聯結。',
+                example: '史丹利·庫柏力克《2001太空漫遊》：猿人拋出骨頭，切換為太空中形狀相似的核子衛星，一秒跨越百萬年。',
+                demoType: 'match-cut',
+                scriptDemo: `外景. 史前荒野 - 日\n\n猿人首領發出怒吼，將手中的巨大【骨頭】用力拋向蔚藍的天空。\n\n骨頭在空中不斷旋轉、上升...\n\nMATCH CUT TO:\n\n外景. 地球軌道 - 空間\n\n一艘形狀宛如骨頭的【核子衛星】，在漆黑的太空中緩緩旋轉。`
+            },
+            {
+                id: 'j-l-cut', icon: 'fa-align-left', title: '聲音轉場 (J-Cut / L-Cut)',
+                desc: '剪輯室最常用的技巧。不讓聲音和畫面同時切換，讓聲音產生「錯位」，使場景轉換更流暢自然。',
+                example: 'J-Cut：畫面還在安靜房間，已聽到下個場景的火車聲。L-Cut：畫面已切到聽者反應，上個鏡頭說話者的聲音仍在延續。',
+                demoType: 'timeline',
+                scriptDemo: `內景. 警局辦公室 - 日\n\n警探林明看著滿桌的檔案，眉頭深鎖。\n\n(PRE-LAP) 局長的聲音：\n局長\n你到底在搞什麼鬼？！\n\nCUT TO:\n\n內景. 局長辦公室 - 連續\n\n局長用力拍桌，對著林明大吼。`
+            },
+            {
+                id: 'invisible-cut', icon: 'fa-eye-slash', title: '隱藏式剪接 (Invisible Cut)',
+                desc: '利用畫面中移動的物體（如前景暗部、人物背影）遮擋鏡頭，當物體移開時瞬間切換鏡頭，營造「一鏡到底」的錯覺。',
+                example: '山姆·曼德斯《1917》：士兵奔跑時被柱子或路人短暫遮擋畫面變黑，巧妙接上另一天拍攝的素材。',
+                demoType: 'invisible',
+                scriptDemo: `外景. 戰壕 - 日\n\n士兵史柯菲德在泥濘中狂奔，砲火在周圍炸開。\n\n一名受傷的士兵剛好從鏡頭前經過，【巨大的背影完全遮蔽了畫面】。\n\n-- 隱蔽轉場 (WIPE BY OBJECT) --\n\n背影移開。\n\n史柯菲德繼續奔跑，但他已經來到了戰壕的另一端。`
+            },
+            {
+                id: 'whip-pan', icon: 'fa-random', title: '甩鏡轉場 (Whip Pan)',
+                desc: '攝影機極快速甩動產生動態模糊，下個場景開頭也做同樣方向快速甩動並定格。自帶極強的節奏感與活力。',
+                example: '達米恩·查澤雷《樂來越愛你》：爵士樂團演奏，鏡頭跟著音樂節奏從鋼琴手快速「甩」到鼓手身上。',
+                demoType: 'whip',
+                scriptDemo: `內景. 爵士俱樂部 - 夜\n\n男主角手指在鋼琴上飛舞，彈奏出激昂的旋律。\n\n攝影機【向右快速甩動 (SWISH PAN)】--\n\n-- 畫面模糊 --\n\n-- 攝影機【定格】在鼓手身上。\n鼓手正滿頭大汗地敲擊著鈸。`
+            },
+            {
+                id: 'dissolve', icon: 'fa-adjust', title: '疊化 (Dissolve)',
+                desc: '第一個鏡頭漸漸變淡，同時第二個鏡頭漸漸浮現，短暫重疊。通常代表時間流逝、空間轉換或心理狀態的融合。',
+                example: '法蘭西斯·柯波拉《教父》結局：教堂神聖的受洗儀式，疊化到各處進行的血腥暗殺行動，極具諷刺意味。',
+                demoType: 'dissolve',
+                scriptDemo: `內景. 溫馨客廳 - 日\n\n老人坐在搖椅上，看著手中泛黃的黑白照片，眼角滑落一滴淚。\n\nDISSOLVE TO:\n\n內景. 同一個客廳 - 五十年前\n\n裝潢嶄新。年輕的老人正擁抱著他美麗的新婚妻子，兩人在客廳裡翩翩起舞。`
+            },
+            {
+                id: 'wipe', icon: 'fa-columns', title: '劃接 (Wipe)',
+                desc: '一條線或形狀從畫面掃過，把舊畫面「推走」帶出新畫面。帶有復古、漫畫感，節奏明確。',
+                example: '喬治·盧卡斯《星際大戰》系列：標誌性的垂直、水平或圓形劃接，致敬早期武士電影和連續劇。',
+                demoType: 'wipe',
+                scriptDemo: `內景. 叛軍基地 - 日\n\n莉亞公主看著全息投影儀上的星圖，下達最後指令。\n\nWIPE TO:\n\n外景. 死星表面 - 空間\n\nX翼戰機群呼嘯而過，準備展開攻擊。`
+            },
+            {
+                id: 'smash-cut', icon: 'fa-bolt', title: '強烈切換 (Smash Cut)',
+                desc: '極度突兀、具有視覺或聽覺強烈對比的轉場。例如從極度安靜瞬間切換到震耳欲聾，常用來表現驚醒、驚嚇或黑色幽默。',
+                example: '許多恐怖片或喜劇片：角色在噩夢中驚聲尖叫，下一個鏡頭瞬間切換到他滿頭大汗在床上醒來，周圍一片死寂。',
+                demoType: 'smash',
+                scriptDemo: `內景. 主角臥室 - 夜\n\n傑克躺在床上，呼吸均勻，睡得非常安穩。\n四周安靜得連一根針掉在地上都聽得見。\n\nSMASH CUT TO:\n\n內景. 搖滾演唱會 - 夜\n\n重金屬樂團在台上瘋狂嘶吼！喇叭發出震耳欲聾的爆音！傑克在人群中被擠得面目猙獰。`
+            },
+            {
+                id: 'fade', icon: 'fa-moon', title: '淡入 / 淡出 (Fade In/Out)',
+                desc: '畫面逐漸變黑（淡出）或從黑畫面逐漸顯現（淡入）。通常代表著電影的開始與結束，或是故事中一個大段落（如一整天）的完結。',
+                example: '在電影的章節之間：男主角決定展開長途跋涉，畫面淡出至全黑。兩秒後，畫面淡入，他已經滿臉鬍渣地出現在雪山中。',
+                demoType: 'fade',
+                scriptDemo: `外景. 港口 - 黃昏\n\n主角看著遠去的船隻，夕陽將他的影子拉得很長。他知道，這是一場漫長的等待。\n\nFADE OUT.\n\n(黑畫面持續兩秒)\n\nFADE IN:\n\n外景. 港口 - 日 (十年後)\n\n同一個港口，但周圍的建築已經完全現代化。`
+            },
+            {
+                id: 'iris', icon: 'fa-bullseye', title: '圈入 / 圈出 (Iris)',
+                desc: '畫面像相機光圈一樣縮小至全黑（或聚焦在某個細節），或是從黑畫面中以圓形擴展開來。默片時代常用，現多用於致敬或喜劇效果。',
+                example: '華納兄弟《樂一通》(Looney Tunes) 卡通結尾：畫面縮小成一個圓圈聚焦在豬小弟身上，他說完「That\'s all folks!」後完全關閉。',
+                demoType: 'iris',
+                scriptDemo: `內景. 豪華賭場 - 夜\n\n詹姆士龐德贏得了最後一局，他優雅地整理了一下西裝領結，對著鏡頭微微一笑。\n\nIRIS OUT:\n\n畫面以龐德的笑臉為中心，縮小成一個黑色的圓圈，直到畫面全黑。`
+            }
+        ];
+
+        let currentInterval = null;
+        let currentTimeout = null;
+        let animationPlaying = false;
+
+        // --- 初始化選單 ---
+        function initMenu() {
+            const nav = document.getElementById('nav-menu');
+            transitionsData.forEach(data => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left px-4 py-3 rounded-lg text-gray-300 hover:bg-gray-700 hover:text-white transition-all duration-200 flex items-center gap-3 group border border-transparent focus:outline-none';
+                btn.onclick = () => loadContent(data.id, btn);
+                btn.innerHTML = `
+                    <div class="w-8 h-8 rounded bg-gray-900 group-hover:bg-indigo-600 flex items-center justify-center transition-colors">
+                        <i class="fas ${data.icon}"></i>
+                    </div>
+                    <span class="font-medium text-sm">${data.title.split(' ')[0]}</span>
+                `;
+                nav.appendChild(btn);
+            });
+        }
+
+        // --- 載入內容 ---
+        function loadContent(id, clickedBtn) {
+            if(animationPlaying) return; 
+            
+            if(currentInterval) clearInterval(currentInterval);
+            if(currentTimeout) clearTimeout(currentTimeout);
+
+            document.querySelectorAll('#nav-menu button').forEach(btn => {
+                btn.classList.remove('bg-gray-700', 'text-white', 'border-gray-600');
+                btn.querySelector('div').classList.remove('bg-indigo-600');
+            });
+            clickedBtn.classList.add('bg-gray-700', 'text-white', 'border-gray-600');
+            clickedBtn.querySelector('div').classList.add('bg-indigo-600');
+
+            const data = transitionsData.find(t => t.id === id);
+            const contentArea = document.getElementById('content-area');
+
+            let demoHtml = '';
+            
+            switch(data.demoType) {
+                case 'match-cut':
+                    demoHtml = `
+                        <div class="demo-screen h-64 rounded-xl border border-gray-700 shadow-2xl relative">
+                            <div id="match-scene-1" class="demo-screen-content scene-match-1 transition-opacity duration-0">
+                                <div class="text-gray-300 mb-4 text-sm font-bold tracking-widest">SCENE A: 地球</div>
+                                <div class="bone"></div>
+                            </div>
+                            <div id="match-scene-2" class="demo-screen-content scene-match-2 transition-opacity duration-0">
+                                <div class="text-gray-300 mb-4 text-sm font-bold tracking-widest">SCENE B: 太空</div>
+                                <div class="satellite"></div>
+                            </div>
+                        </div>`;
+                    break;
+                case 'timeline':
+                    demoHtml = `
+                        <div class="bg-gray-800 rounded-xl border border-gray-700 p-4 shadow-2xl h-64 flex flex-col justify-center relative">
+                            <div class="text-xs text-gray-500 mb-2 flex justify-between"><span>00:00:00</span><span>00:00:05</span></div>
+                            <div class="relative w-full h-32 bg-gray-900 rounded overflow-hidden border border-gray-700">
+                                <div id="cursor" class="timeline-cursor" style="left: 0%;"></div>
+                                <div class="flex h-12 border-b border-gray-700 bg-gray-800 relative">
+                                    <div class="absolute inset-y-0 left-0 w-8 bg-gray-700 flex items-center justify-center text-xs text-gray-400 z-10">V1</div>
+                                    <div id="v-clip-1" class="track-item bg-blue-600 absolute h-full left-8" style="width: 45%;">場景 A (房間)</div>
+                                    <div id="v-clip-2" class="track-item bg-blue-500 absolute h-full border-l border-gray-900" style="left: calc(45% + 8px); width: 55%;">場景 B (火車)</div>
+                                </div>
+                                <div class="flex h-12 bg-gray-800 relative mt-1">
+                                    <div class="absolute inset-y-0 left-0 w-8 bg-gray-700 flex items-center justify-center text-xs text-gray-400 z-10">A1</div>
+                                    <div id="a-clip-1" class="track-item bg-green-700 absolute h-full left-8" style="width: 35%;">環境音 (安靜)</div>
+                                    <div id="a-clip-2" class="track-item bg-green-500 absolute h-full border-l border-gray-900 flex items-center px-2 text-xs text-white" style="left: calc(35% + 8px); width: 65%;">
+                                        <i class="fas fa-volume-up mr-2"></i> (提早進入) 火車聲
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+                    break;
+                case 'invisible':
+                    demoHtml = `
+                        <div class="demo-screen h-64 rounded-xl border border-gray-700 shadow-2xl">
+                            <div class="scene-inv-1 demo-screen-content"></div>
+                            <div id="inv-scene-2" class="scene-inv-2 demo-screen-content"></div>
+                            <div id="blocker" class="blocker"></div>
+                            <div class="absolute top-4 left-4 bg-black/70 px-3 py-1 rounded text-xs text-white border border-gray-600 tracking-widest uppercase z-10">Scene <span id="inv-scene-indicator">A</span></div>
+                        </div>`;
+                    break;
+                case 'whip':
+                    demoHtml = `
+                        <div class="demo-screen h-64 rounded-xl border border-gray-700 shadow-2xl flex justify-center items-center">
+                            <div class="absolute inset-0 border-4 border-gray-800 z-10 rounded-xl pointer-events-none"></div>
+                            <div class="absolute top-4 left-4 bg-black/70 px-3 py-1 rounded text-xs text-white border border-gray-600 z-20"><i class="fas fa-video text-red-500"></i> REC</div>
+                            <div id="whip-track" class="whip-container">
+                                <div class="whip-scene-1 flex flex-col items-center justify-center text-white text-3xl"><i class="fas fa-guitar mb-2"></i><span class="text-xl font-bold">吉他手</span></div>
+                                <div class="whip-scene-2 flex flex-col items-center justify-center text-white text-3xl"><i class="fas fa-drum mb-2"></i><span class="text-xl font-bold">鼓手</span></div>
+                            </div>
+                        </div>`;
+                    break;
+                case 'dissolve':
+                    demoHtml = `
+                        <div class="demo-screen h-64 rounded-xl border border-gray-700 shadow-2xl relative">
+                            <div class="scene-dissolve-1 demo-screen-content"></div>
+                            <div id="dissolve-scene-2" class="scene-dissolve-2 demo-screen-content"></div>
+                            <div class="absolute bottom-4 left-0 right-0 text-center z-10">
+                                <span class="bg-black/80 px-4 py-2 rounded-full text-sm font-bold tracking-widest uppercase shadow-lg border border-gray-600 text-white">
+                                    時間流逝 <i class="fas fa-clock text-indigo-400 mx-2"></i> 情感轉變
+                                </span>
+                            </div>
+                        </div>`;
+                    break;
+                case 'wipe':
+                    demoHtml = `
+                        <div class="demo-screen h-64 rounded-xl border border-gray-700 shadow-2xl relative">
+                            <div class="scene-wipe-1 demo-screen-content"><i class="fas fa-jedi mb-2 text-4xl text-green-400"></i><span class="text-xl font-bold">SCENE 1</span></div>
+                            <div id="wipe-scene-2" class="scene-wipe-2 demo-screen-content"><i class="fab fa-galactic-empire mb-2 text-4xl text-gray-300"></i><span class="text-xl font-bold">SCENE 2</span></div>
+                        </div>`;
+                    break;
+                case 'smash':
+                    demoHtml = `
+                        <div id="smash-container" class="demo-screen h-64 rounded-xl border border-gray-700 shadow-2xl relative">
+                            <div id="smash-scene-1" class="scene-smash-1 demo-screen-content">
+                                <i class="fas fa-bed text-4xl mb-2"></i><span class="text-sm tracking-widest">安靜熟睡中... (極靜)</span>
+                            </div>
+                            <div id="smash-scene-2" class="scene-smash-2 demo-screen-content">
+                                <i class="fas fa-bullhorn text-6xl mb-2 animate-pulse"></i><span class="text-2xl font-black tracking-widest">警報大作！(極動)</span>
+                            </div>
+                        </div>`;
+                    break;
+                case 'fade':
+                    // 修改了 HTML 結構：讓背景純黑 (bg-black)，並控制兩個場景的堆疊
+                    demoHtml = `
+                        <div class="demo-screen h-64 rounded-xl border border-gray-700 shadow-2xl relative bg-black">
+                            <!-- 場景 2 先藏在後面，因為 s1 淡出後要露出全黑背景 -->
+                            <div id="fade-scene-2" class="scene-fade-2 demo-screen-content z-10">
+                                <div class="bg-black/50 px-4 py-2 rounded text-white font-bold backdrop-blur-sm">十年後</div>
+                            </div>
+                            <!-- 場景 1 放在最上方 -->
+                            <div id="fade-scene-1" class="scene-fade-1 demo-screen-content z-20">
+                                <div class="bg-black/50 px-4 py-2 rounded text-white font-bold backdrop-blur-sm">第一天 結束</div>
+                            </div>
+                        </div>`;
+                    break;
+                case 'iris':
+                    // 修改了 HTML 結構：底層為黑底與文字，上層為需要被「圈出」的畫面
+                    demoHtml = `
+                        <div class="demo-screen h-64 rounded-xl border border-gray-700 shadow-2xl relative bg-black">
+                            <!-- 底層黑底和文字 (被上層遮住) -->
+                            <div class="demo-screen-content absolute inset-0 flex items-center justify-center z-10">
+                                <span id="iris-text" class="text-white font-bold tracking-widest text-xl opacity-0">That's all folks!</span>
+                            </div>
+                            <!-- 上層畫面，利用 clip-path 縮小來露出底層 -->
+                            <div id="iris-scene-1" class="scene-iris-1 demo-screen-content absolute inset-0 z-20">
+                                <i class="fas fa-user-tie text-5xl mb-2 text-white"></i><span class="text-white font-bold">龐德的微笑</span>
+                            </div>
+                        </div>`;
+                    break;
+            }
+
+            contentArea.innerHTML = `
+                <div class="animate-fade-in">
+                    <div class="flex items-center gap-4 mb-6 pb-4 border-b border-gray-800">
+                        <div class="w-12 h-12 rounded-full bg-indigo-900 text-indigo-300 flex items-center justify-center text-2xl border border-indigo-700 shadow-lg">
+                            <i class="fas ${data.icon}"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-2xl sm:text-3xl font-bold text-white">${data.title}</h2>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                        <div>
+                            <h3 class="text-base sm:text-lg font-semibold text-indigo-400 mb-2 flex items-center"><i class="fas fa-book-open mr-2"></i> 概念解析</h3>
+                            <p class="text-gray-300 text-sm sm:text-base leading-relaxed mb-6 bg-gray-800/50 p-4 rounded-lg border border-gray-700 shadow-inner">${data.desc}</p>
+                            
+                            <h3 class="text-base sm:text-lg font-semibold text-yellow-500 mb-2 flex items-center"><i class="fas fa-star mr-2"></i> 影史經典範例</h3>
+                            <p class="text-gray-300 text-sm sm:text-base leading-relaxed bg-gray-800/50 p-4 rounded-lg border border-gray-700 italic border-l-4 border-l-yellow-500">${data.example}</p>
+                            
+                            <div class="mt-6">
+                                <button onclick="openModal('${data.id}')" class="bg-gray-800 hover:bg-gray-700 border border-gray-600 text-white px-4 py-2 rounded shadow flex items-center gap-2 transition-colors active:scale-95">
+                                    <i class="fas fa-file-signature text-green-400"></i> 查看劇本寫法
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="flex flex-col">
+                            <h3 class="text-base sm:text-lg font-semibold text-pink-400 mb-2 flex items-center"><i class="fas fa-laptop-code mr-2"></i> 實戰視覺模擬</h3>
+                            ${demoHtml}
+                            <div class="mt-4 flex justify-center">
+                                <button onclick="playAnimation('${data.demoType}')" id="play-btn" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded-full shadow-lg font-bold flex items-center gap-2 transition-transform active:scale-95">
+                                    <i class="fas fa-play"></i> 播放模擬
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function playAnimation(type) {
+            if(animationPlaying) return;
+            animationPlaying = true;
+            document.getElementById('play-btn').classList.add('opacity-50', 'cursor-not-allowed');
+
+            switch(type) {
+                case 'match-cut': playMatchCut(); break;
+                case 'timeline': playTimeline(); break;
+                case 'invisible': playInvisibleCut(); break;
+                case 'whip': playWhipPan(); break;
+                case 'dissolve': playDissolve(); break;
+                case 'wipe': playWipe(); break;
+                case 'smash': playSmashCut(); break;
+                case 'fade': playFade(); break;
+                case 'iris': playIris(); break;
+            }
+        }
+
+        function unlockAnimation() {
+            animationPlaying = false;
+            const btn = document.getElementById('play-btn');
+            if(btn) btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+
+        // --- 個別動畫邏輯 ---
+
+        function playMatchCut() {
+            const s1 = document.getElementById('match-scene-1');
+            const s2 = document.getElementById('match-scene-2');
+            s1.style.opacity = '1'; s1.style.zIndex = '2';
+            s2.style.opacity = '0'; s2.style.zIndex = '1';
+            currentTimeout = setTimeout(() => {
+                s1.style.opacity = '0'; s2.style.opacity = '1';
+                document.querySelector('.demo-screen').style.boxShadow = 'inset 0 0 0 2px white';
+                setTimeout(() => document.querySelector('.demo-screen').style.boxShadow = '', 100);
+                setTimeout(unlockAnimation, 500);
+            }, 1500);
+        }
+
+        function playTimeline() {
+            const cursor = document.getElementById('cursor');
+            const v1 = document.getElementById('v-clip-1'), v2 = document.getElementById('v-clip-2');
+            const a1 = document.getElementById('a-clip-1'), a2 = document.getElementById('a-clip-2');
+            cursor.style.left = '0%'; cursor.style.transition = 'none';
+            [v1, v2, a1, a2].forEach(el => el.classList.remove('active'));
+            void cursor.offsetWidth;
+            cursor.style.transition = 'left 4s linear';
+            cursor.style.left = '100%';
+            let start = Date.now();
+            currentInterval = setInterval(() => {
+                let p = (Date.now() - start) / 4000;
+                if(p > 1) { clearInterval(currentInterval); unlockAnimation(); return; }
+                if(p > 0 && p < 0.35) { a1.classList.add('active'); v1.classList.add('active'); }
+                if(p >= 0.35 && p < 0.45) { 
+                    a1.classList.remove('active'); a2.classList.add('active');
+                    v1.classList.add('active'); v2.classList.remove('active');
+                }
+                if(p >= 0.45) { v1.classList.remove('active'); v2.classList.add('active'); }
+            }, 50);
+        }
+
+        function playInvisibleCut() {
+            const blocker = document.getElementById('blocker');
+            const s2 = document.getElementById('inv-scene-2');
+            const ind = document.getElementById('inv-scene-indicator');
+            blocker.style.transition = 'none'; blocker.style.left = '-150%';
+            s2.style.opacity = '0'; ind.innerText = 'A';
+            void blocker.offsetWidth;
+            blocker.style.transition = 'left 1.5s ease-in-out';
+            blocker.style.left = '150%';
+            currentTimeout = setTimeout(() => {
+                s2.style.opacity = '1'; ind.innerText = 'B';
+            }, 750);
+            setTimeout(unlockAnimation, 1600);
+        }
+
+        function playWhipPan() {
+            const track = document.getElementById('whip-track');
+            track.style.transition = 'none'; track.style.transform = 'translateX(0)';
+            track.classList.remove('whip-blur');
+            void track.offsetWidth;
+            currentTimeout = setTimeout(() => {
+                track.classList.add('whip-blur');
+                track.style.transition = 'transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)';
+                track.style.transform = 'translateX(-50%)';
+                setTimeout(() => { track.classList.remove('whip-blur'); unlockAnimation(); }, 400);
+            }, 500);
+        }
+
+        function playDissolve() {
+            const s2 = document.getElementById('dissolve-scene-2');
+            s2.style.opacity = '0';
+            void s2.offsetWidth;
+            currentTimeout = setTimeout(() => { s2.style.opacity = '1'; }, 200);
+            setTimeout(unlockAnimation, 2200);
+        }
+
+        function playWipe() {
+            const s2 = document.getElementById('wipe-scene-2');
+            s2.style.transition = 'none'; s2.style.clipPath = 'inset(0 100% 0 0)';
+            void s2.offsetWidth;
+            currentTimeout = setTimeout(() => {
+                s2.style.transition = 'clip-path 1s ease-in-out';
+                s2.style.clipPath = 'inset(0 0 0 0)';
+            }, 200);
+            setTimeout(unlockAnimation, 1300);
+        }
+
+        function playSmashCut() {
+            const container = document.getElementById('smash-container');
+            const s1 = document.getElementById('smash-scene-1');
+            const s2 = document.getElementById('smash-scene-2');
+            s1.style.opacity = '1'; s2.style.opacity = '0';
+            container.classList.remove('shake-anim');
+            currentTimeout = setTimeout(() => {
+                s1.style.opacity = '0';
+                s2.style.opacity = '1';
+                container.classList.add('shake-anim');
+                container.style.boxShadow = 'inset 0 0 0 10px white';
+                setTimeout(() => container.style.boxShadow = '', 50);
+                setTimeout(unlockAnimation, 1000);
+            }, 1000);
+        }
+
+        // --- 修正後的 Fade 動畫 ---
+        function playFade() {
+            const s1 = document.getElementById('fade-scene-1');
+            const s2 = document.getElementById('fade-scene-2');
+            
+            // 徹底重置透明度和轉場效果
+            s1.style.transition = 'none';
+            s2.style.transition = 'none';
+            s1.style.opacity = '1';
+            s2.style.opacity = '0';
+            
+            void s1.offsetWidth; // 觸發瀏覽器重繪
+
+            // 設定 CSS 漸變效果
+            s1.style.transition = 'opacity 1.5s ease-in-out';
+            s2.style.transition = 'opacity 1.5s ease-in-out';
+
+            // 稍微延遲後開始淡出 (Fade Out)
+            currentTimeout = setTimeout(() => {
+                s1.style.opacity = '0'; // s1 淡出，露出背後的純黑背景
+                
+                // 等待 1.5秒淡出完成 + 0.5秒停留在黑畫面 = 2000毫秒
+                setTimeout(() => {
+                    s2.style.opacity = '1'; // s2 開始從黑畫面中淡入
+                    
+                    // 等待 1.5秒淡入完成後解鎖按鈕
+                    setTimeout(unlockAnimation, 1500);
+                }, 2000); 
+            }, 200);
+        }
+
+        // --- 修正後的 Iris 動畫 ---
+        function playIris() {
+            const s1 = document.getElementById('iris-scene-1');
+            const text = document.getElementById('iris-text');
+            
+            // 徹底重置
+            s1.style.transition = 'none';
+            s1.style.clipPath = 'circle(100% at center)';
+            text.style.transition = 'none';
+            text.style.opacity = '0';
+            
+            void s1.offsetWidth; // 觸發瀏覽器重繪
+
+            // 稍微延遲後開始圈出 (Iris Out)
+            currentTimeout = setTimeout(() => {
+                s1.style.transition = 'clip-path 1.5s ease-in-out';
+                s1.style.clipPath = 'circle(0% at center)';
+                
+                // 等待 1.5 秒圈出變黑完成後，淡入復古字樣
+                setTimeout(() => {
+                    text.style.transition = 'opacity 0.8s ease';
+                    text.style.opacity = '1';
+                    
+                    setTimeout(unlockAnimation, 1000);
+                }, 1500);
+            }, 200);
+        }
+
+        // --- 劇本 Modal 控制 ---
+        function openModal(id) {
+            const data = transitionsData.find(t => t.id === id);
+            const modal = document.getElementById('script-modal');
+            const content = document.getElementById('modal-content');
+            
+            let formattedScript = data.scriptDemo
+                .replace(/\n/g, '<br>')
+                .replace(/(CUT TO:|DISSOLVE TO:|MATCH CUT TO:|WIPE TO:|SMASH CUT TO:|FADE OUT\.|FADE IN:|IRIS OUT:|-- 隱蔽轉場 \(WIPE BY OBJECT\) --)/g, '<span class="text-red-600 font-bold float-right clear-both my-4">$1</span><br><br>')
+                .replace(/(內景\.|外景\.)(.*)/g, '<span class="text-blue-700 font-bold">$1$2</span>')
+                .replace(/【(.*?)】/g, '<span class="bg-yellow-200 px-1 rounded">$1</span>');
+
+            content.innerHTML = `
+                <div class="mb-4 pb-2 border-b border-gray-300">
+                    <h3 class="text-lg sm:text-xl font-bold text-gray-800 font-sans">${data.title}</h3>
+                    <p class="text-gray-500 font-sans mt-1 text-xs sm:text-sm">標準劇本排版：場景標題靠左，轉場指令靠右對齊。</p>
+                </div>
+                <div class="whitespace-pre-wrap pl-4 pr-12 sm:pl-8 sm:pr-16 py-4 bg-white shadow-sm border border-gray-200">
+${formattedScript}
+                </div>
+            `;
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('script-modal').classList.add('hidden');
+        }
+
+        window.onload = () => {
+            initMenu();
+            const firstBtn = document.querySelector('#nav-menu button');
+            if(firstBtn) loadContent('match-cut', firstBtn);
+            
+            document.getElementById('script-modal').addEventListener('click', function(e) {
+                if(e.target === this) closeModal();
+            });
+        };
+    </script>
+</body>
+</html>
